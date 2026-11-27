@@ -56,13 +56,24 @@ def compute_sql_features(raw_df: pl.DataFrame) -> pl.DataFrame:
     con = duckdb.connect(database=":memory:")
     con.register("raw_prices", raw_df)
     query = """
-        WITH returns AS (
+        WITH lagged AS (
             SELECT
                 date,
                 symbol,
                 close,
-                LN(close / LAG(close) OVER (PARTITION BY symbol ORDER BY date)) AS log_return
+                LAG(close) OVER (PARTITION BY symbol ORDER BY date) AS prev_close
             FROM raw_prices
+        ),
+        returns AS (
+            SELECT
+                date,
+                symbol,
+                close,
+                CASE
+                    WHEN close > 0 AND prev_close > 0 THEN LN(close / prev_close)
+                    ELSE NULL
+                END AS log_return
+            FROM lagged
         )
         SELECT
             date,

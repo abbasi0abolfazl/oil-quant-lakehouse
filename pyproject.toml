@@ -17,3 +17,11 @@ dependencies = [
     "statsmodels>=0.15.0",
     "yfinance>=1.8.0",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

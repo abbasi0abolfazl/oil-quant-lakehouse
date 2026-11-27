@@ -26,7 +26,7 @@ import yfinance as yf
 # ---------------------------------------------------------------------------
 TICKERS: Final[tuple[str, ...]] = ("CL=F", "BZ=F")   # WTI, Brent
 SYMBOL_NAMES: Final[dict[str, str]] = {"CL=F": "WTI", "BZ=F": "BRENT"}
-PERIOD: Final[str] = "5y"
+PERIOD: Final[str] = os.getenv("OIL_INGEST_PERIOD", "max")
 INTERVAL: Final[str] = "1d"
 
 S3_BUCKET: Final[str] = os.getenv("OIL_RAW_BUCKET", "oil-raw-data")
@@ -86,9 +86,15 @@ def transform(df: pl.DataFrame) -> pl.DataFrame:
 
     df = df.select(OUTPUT_COLUMNS)
 
+    date_expr = (
+        pl.col("date").str.to_date()
+        if df.schema.get("date") == pl.Utf8
+        else pl.col("date").cast(pl.Date)
+    )
+
     # Cast & normalize (fill_nan prevents float NaN -> Int64 cast errors)
     df = df.with_columns(
-        pl.col("date").cast(pl.Date).alias("date"),
+        date_expr.alias("date"),
         pl.col("symbol").cast(pl.Utf8).str.to_uppercase(),
         pl.col("open").cast(pl.Float64).fill_nan(None),
         pl.col("high").cast(pl.Float64).fill_nan(None),
