@@ -44,3 +44,14 @@ uv run python -m src.quant_engine
 # 5. Run unit & integration tests
 uv run pytest -v
 ```
+
+## Sample Output & Observed Insights
+
+- **Historical Seasonality (STL `period=252` on 19y Brent, 2007–2026):**
+  - Peak seasonal month: **April** (`month=4`)
+  - Trough seasonal month: **August** (`month=8`)
+- **Volatility Regime Detection (20d Annualized Rolling Vol):**
+  - Classifies market states into `low_vol_calm` ($\le$ 33rd pct), `normal`, and `high_vol_shock` ($>$ 75th pct).
+  - Regime shift alerts are indexed alongside live oil RSS news in Elasticsearch `oil_events` with deterministic SHA-256 IDs for idempotent correlation.
+- **Test Suite:** `6 passed` (`pytest` unit + Floci S3 integration checks, including negative-price guard for April 2020 WTI).
+
