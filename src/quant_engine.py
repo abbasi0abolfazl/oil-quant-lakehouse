@@ -26,6 +26,7 @@ from src.ingest_prices import S3_BUCKET, S3_KEY, SQS_QUEUE_NAME, get_aws_client
 
 CURATED_BUCKET: Final[str] = os.getenv("OIL_CURATED_BUCKET", "oil-curated-data")
 CURATED_KEY: Final[str] = "analytics/oil_quant_signals.parquet"
+SPREAD_KEY: Final[str] = "analytics/oil_spread_signals.parquet"
 
 
 def consume_ingestion_event() -> tuple[str, str, bool]:
@@ -143,7 +144,74 @@ def analyze_symbol(sym_df: pl.DataFrame) -> tuple[pl.DataFrame, dict[str, Any]]:
     return enriched, summary
 
 
-def save_curated_parquet(df: pl.DataFrame) -> int:
+def compute_brent_wti_spread(raw_df: pl.DataFrame, window: int = 20) -> pl.DataFrame:
+    """Compute daily Brent-WTI spread, rolling mean, and Z-score via DuckDB SQL."""
+    symbols = set(raw_df["symbol"].unique().to_list())
+    if not {"BRENT", "WTI"}.issubset(symbols):
+        return pl.DataFrame(
+            schema={
+                "date": pl.Date,
+                "brent_close": pl.Float64,
+                "wti_close": pl.Float64,
+                "spread": pl.Float64,
+                "spread_ma": pl.Float64,
+                "spread_zscore": pl.Float64,
+            }
+        )
+
+    con = duckdb.connect(database=":memory:")
+    con.register("raw_prices", raw_df)
+    preceding = window - 1
+    query = f"""
+        WITH brent AS (
+            SELECT date, close AS brent_close FROM raw_prices WHERE symbol = 'BRENT'
+        ),
+        wti AS (
+            SELECT date, close AS wti_close FROM raw_prices WHERE symbol = 'WTI'
+        ),
+        joined AS (
+            SELECT
+                b.date,
+                b.brent_close,
+                w.wti_close,
+                (b.brent_close - w.wti_close) AS spread
+            FROM brent b
+            INNER JOIN wti w ON b.date = w.date
+        ),
+        stats AS (
+            SELECT
+                date,
+                brent_close,
+                wti_close,
+                spread,
+                AVG(spread) OVER (
+                    ORDER BY date
+                    ROWS BETWEEN {preceding} PRECEDING AND CURRENT ROW
+                ) AS spread_ma,
+                STDDEV_SAMP(spread) OVER (
+                    ORDER BY date
+                    ROWS BETWEEN {preceding} PRECEDING AND CURRENT ROW
+                ) AS spread_std
+            FROM joined
+        )
+        SELECT
+            date,
+            brent_close,
+            wti_close,
+            spread,
+            spread_ma,
+            CASE
+                WHEN spread_std IS NOT NULL AND spread_std > 0
+                THEN (spread - spread_ma) / spread_std
+                ELSE NULL
+            END AS spread_zscore
+        FROM stats
+        ORDER BY date
+    """
+    return pl.from_arrow(con.sql(query).to_arrow_table())
+
+
+def save_curated_parquet(df: pl.DataFrame, key: str = CURATED_KEY) -> int:
     """Write curated quant signals Parquet to Floci S3."""
     buf = io.BytesIO()
     df.write_parquet(buf)
@@ -152,7 +220,7 @@ def save_curated_parquet(df: pl.DataFrame) -> int:
     s3 = get_aws_client("s3")
     s3.put_object(
         Bucket=CURATED_BUCKET,
-        Key=CURATED_KEY,
+        Key=key,
         Body=buf.getvalue(),
         ContentType="application/octet-stream",
     )
@@ -217,7 +285,9 @@ def run() -> None:
     curated_df = pl.concat(enriched_frames, how="vertical").drop("prev_regime")
     full_for_events = pl.concat(enriched_frames, how="vertical")
 
-    parquet_bytes = save_curated_parquet(curated_df)
+    parquet_bytes = save_curated_parquet(curated_df, key=CURATED_KEY)
+    spread_df = compute_brent_wti_spread(raw_df)
+    spread_bytes = save_curated_parquet(spread_df, key=SPREAD_KEY) if not spread_df.is_empty() else 0
     events_indexed = publish_regime_events(full_for_events)
 
     print(f"[quant] sqs_consumed={from_sqs} source=s3://{bucket}/{key} rows={curated_df.height}")
@@ -225,6 +295,7 @@ def run() -> None:
         print(f"[quant:{sym}] {json.dumps(info)}")
     print(
         f"[quant] curated=s3://{CURATED_BUCKET}/{CURATED_KEY} ({parquet_bytes} bytes) "
+        f"spread=s3://{CURATED_BUCKET}/{SPREAD_KEY} ({spread_bytes} bytes) "
         f"regime_events_indexed={events_indexed}"
     )
 

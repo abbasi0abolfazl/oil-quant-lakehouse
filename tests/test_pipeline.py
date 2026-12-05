@@ -7,9 +7,14 @@ import urllib.request
 import polars as pl
 import pytest
 
-from src.ingest_news import make_doc_id
+from src.ingest_news import make_doc_id, score_sentiment
 from src.ingest_prices import OUTPUT_COLUMNS, to_parquet_buffer, transform
-from src.quant_engine import analyze_symbol, compute_sql_features, get_aws_client
+from src.quant_engine import (
+    analyze_symbol,
+    compute_brent_wti_spread,
+    compute_sql_features,
+    get_aws_client,
+)
 
 
 def _floci_is_up() -> bool:
@@ -95,3 +100,35 @@ def test_floci_s3_buckets_and_objects_exist() -> None:
     s3 = get_aws_client("s3")
     buckets = {b["Name"] for b in s3.list_buckets().get("Buckets", [])}
     assert {"oil-raw-data", "oil-curated-data"}.issubset(buckets)
+
+
+def test_compute_brent_wti_spread() -> None:
+    dates = [date(2024, 1, 1) + timedelta(days=i) for i in range(5)]
+    brent_prices = [80.0, 81.0, 82.0, 85.0, 84.0]
+    wti_prices = [75.0, 76.0, 77.0, 78.0, 79.0]
+    df = pl.DataFrame(
+        {
+            "date": dates + dates,
+            "symbol": ["BRENT"] * 5 + ["WTI"] * 5,
+            "close": brent_prices + wti_prices,
+        }
+    )
+    spread_df = compute_brent_wti_spread(df, window=3)
+    assert spread_df.height == 5
+    assert spread_df["spread"].to_list() == [5.0, 5.0, 5.0, 7.0, 5.0]
+    assert spread_df["spread_zscore"][0] is None
+    assert spread_df["spread_zscore"][3] > 0
+
+
+def test_score_sentiment_lexicon() -> None:
+    pos_score, pos_label = score_sentiment("Oil prices surge on strong demand growth")
+    assert pos_score > 0.1
+    assert pos_label == "positive"
+
+    neg_score, neg_label = score_sentiment("Crude prices plunge amid oversupply and recession fears")
+    assert neg_score < -0.1
+    assert neg_label == "negative"
+
+    neu_score, neu_label = score_sentiment("Weekly inventory report scheduled for Wednesday")
+    assert neu_score == 0.0
+    assert neu_label == "neutral"

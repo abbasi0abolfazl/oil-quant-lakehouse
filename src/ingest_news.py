@@ -30,9 +30,39 @@ OIL_EVENTS_MAPPING: Final[dict[str, Any]] = {
             "source": {"type": "keyword"},
             "event_type": {"type": "keyword"},
             "url": {"type": "keyword"},
+            "sentiment_score": {"type": "float"},
+            "sentiment_label": {"type": "keyword"},
         }
     }
 }
+
+POSITIVE_WORDS: Final[frozenset[str]] = frozenset({
+    "surge", "surges", "rally", "rallies", "gain", "gains", "rise", "rises",
+    "bullish", "jump", "jumps", "rebound", "recovery", "boost", "demand",
+    "growth", "tighten", "tightening", "deficit", "support", "high", "higher",
+})
+
+NEGATIVE_WORDS: Final[frozenset[str]] = frozenset({
+    "drop", "drops", "fall", "falls", "plunge", "plunges", "slump", "slumps",
+    "bearish", "decline", "declines", "crash", "glut", "oversupply", "weak",
+    "recession", "fear", "fears", "tariff", "tariffs", "sanction", "sanctions", "loss",
+})
+
+
+def score_sentiment(text: str) -> tuple[float, str]:
+    """Compute a lightweight lexicon-based sentiment score in [-1.0, 1.0] and label."""
+    tokens = [tok.strip(".,!?:;\"'()[]{}").lower() for tok in text.split()]
+    pos = sum(1 for tok in tokens if tok in POSITIVE_WORDS)
+    neg = sum(1 for tok in tokens if tok in NEGATIVE_WORDS)
+    total = pos + neg
+    if total == 0:
+        return 0.0, "neutral"
+    score = round((pos - neg) / total, 4)
+    if score > 0.1:
+        return score, "positive"
+    if score < -0.1:
+        return score, "negative"
+    return score, "neutral"
 
 
 def ensure_index(es: Elasticsearch, index_name: str) -> None:
@@ -70,14 +100,19 @@ def ingest_feeds() -> int:
             if not url or not title:
                 continue
 
+            summary_text = getattr(entry, "summary", "").strip()
+            sentiment_score, sentiment_label = score_sentiment(f"{title} {summary_text}")
+
             doc = {
                 "published_at": parse_published(entry),
                 "ingested_at": now_iso,
                 "title": title,
-                "summary": getattr(entry, "summary", "").strip(),
+                "summary": summary_text,
                 "source": source_name,
                 "event_type": "news",
                 "url": url,
+                "sentiment_score": sentiment_score,
+                "sentiment_label": sentiment_label,
             }
             es.index(index=INDEX_NAME, id=make_doc_id(url), document=doc)
             indexed_count += 1
