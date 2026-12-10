@@ -13,7 +13,7 @@ Market data ingestion, event-driven processing, quantitative signals, full-text 
 ![Elasticsearch](https://img.shields.io/badge/Elasticsearch-8.17.4-243B53?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-0F766E?style=flat-square)
 
-[Architecture](#architecture) · [Quickstart](#quickstart) · [Dashboard](#dashboard) · [Quantitative Methods](#quantitative-methods) · [BI Extension](#optional-bi-extension-metabase)
+[Getting Started](#getting-started) · [Architecture](#architecture) · [Dashboard](#dashboard) · [Quantitative Methods](#quantitative-methods)
 
 </div>
 
@@ -29,6 +29,108 @@ Oil Quant Lakehouse brings together data engineering, local cloud infrastructure
 | Brent crude | `BZ=F` | `BRENT` |
 
 The infrastructure runs locally using an AWS emulator. Internet access is needed for fetching market data and RSS feeds, and for downloading dependencies and container images.
+
+## Getting started
+
+Run the complete pipeline locally, from market data ingestion to the interactive dashboard. The commands below use a Linux or macOS shell (or WSL with Docker access).
+
+### 1. Install prerequisites
+
+| Requirement | Installation |
+| :--- | :--- |
+| Git | [Install Git](https://git-scm.com/downloads) |
+| Docker Engine / Desktop and Compose v2 | [Install Docker](https://docs.docker.com/get-docker/) |
+| OpenTofu 1.5+ | [Install OpenTofu](https://opentofu.org/docs/intro/install/) |
+| uv | [Install uv](https://docs.astral.sh/uv/getting-started/installation/) |
+| Python 3.14+ | Managed by uv; no separate system Python installation required |
+| Floci CLI | [Install Floci CLI](https://github.com/floci-io/floci-cli#installation) |
+
+Install Git, Docker and OpenTofu for your operating system using the links above. Start Docker and make sure your user can access it. For uv and Floci, the official Linux/macOS installers are:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+curl -fsSL https://floci.io/install.sh | sh
+```
+
+Review remote installer scripts before running them, or use the package-manager alternatives in the installation guides. Open a new terminal if required, then check the tools and install the project's Python version:
+
+```bash
+git --version
+docker info
+docker compose version
+tofu version
+uv --version
+floci doctor
+uv python install 3.14
+```
+
+Internet access is required to download packages and container images and retrieve market data and news. Ports 4566, 9200 and 8501 should be available. No real AWS account or AWS CLI is required.
+
+### 2. Clone and install
+
+```bash
+git clone https://github.com/abbasi0abolfazl/oil-quant-lakehouse.git
+cd oil-quant-lakehouse
+uv sync --locked --python 3.14
+```
+
+### 3. Start local infrastructure
+
+```bash
+floci start
+docker compose up -d
+```
+
+Wait until both services are ready. Docker Compose runs Elasticsearch; Floci is started separately. Use the emulator settings in a dedicated terminal so your local pipeline does not use an existing AWS configuration:
+
+```bash
+export AWS_ENDPOINT_URL=http://localhost:4566
+export AWS_DEFAULT_REGION=us-east-1
+export AWS_ACCESS_KEY_ID=test
+export AWS_SECRET_ACCESS_KEY=test
+```
+
+Provision the local S3 buckets and SQS queue:
+
+```bash
+tofu -chdir=infra init
+tofu -chdir=infra apply
+```
+
+Review the plan and enter `yes` to approve it.
+
+### 4. Run the data pipeline
+
+```bash
+uv run python -m src.ingest_prices
+uv run python -m src.ingest_news
+uv run python -m src.quant_engine
+```
+
+### 5. Open the dashboard
+
+```bash
+uv run python -m streamlit run src/dashboard.py
+```
+
+Open [http://localhost:8501](http://localhost:8501) in your browser.
+
+| Service | Local endpoint |
+| :--- | :--- |
+| Streamlit | http://localhost:8501 |
+| Elasticsearch | http://localhost:9200 |
+| Floci | http://localhost:4566 |
+
+### Stop local services
+
+Stop Streamlit with `Ctrl+C`, then run:
+
+```bash
+docker compose down
+floci stop
+```
+
+These commands stop the services without explicitly deleting the Elasticsearch volume. The setup is for trusted local development only. Elasticsearch security is disabled and the Compose port is published to the host; do not expose it to untrusted networks.
 
 ## Core capabilities
 
@@ -122,83 +224,6 @@ oil-quant-lakehouse/
 └── README.md
 ```
 
-## Quickstart
-
-### Prerequisites
-
-- Python 3.14+ and uv
-- Docker Engine and Docker Compose
-- OpenTofu 1.5+ and the Floci CLI
-- Internet access for market data, news, and initial dependency downloads
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/abbasi0abolfazl/oil-quant-lakehouse.git
-cd oil-quant-lakehouse
-```
-
-### 2. Start local services
-
-```bash
-floci start
-docker compose up -d
-```
-
-Ensure Floci and Elasticsearch are ready before proceeding. The Compose configuration starts Elasticsearch; Floci runs separately.
-
-### 3. Provision local AWS resources
-
-```bash
-tofu -chdir=infra init
-tofu -chdir=infra apply
-```
-
-Review the plan and approve creation of the raw S3 bucket, curated S3 bucket, and ingestion queue.
-
-### 4. Install dependencies and run the pipeline
-
-```bash
-uv sync --locked
-
-uv run python -m src.ingest_prices
-uv run python -m src.ingest_news
-uv run python -m src.quant_engine
-```
-
-### 5. Launch the dashboard
-
-```bash
-uv run python -m streamlit run src/dashboard.py
-```
-
-| Service | Local URL |
-| :--- | :--- |
-| Streamlit dashboard | http://localhost:8501 |
-| Elasticsearch | http://localhost:9200 |
-| Floci AWS endpoint | http://localhost:4566 |
-
-### Configuration
-
-The following environment variables override the Python pipeline defaults:
-
-| Variable | Default |
-| :--- | :--- |
-| `OIL_INGEST_PERIOD` | `max` |
-| `AWS_ENDPOINT_URL` | `http://localhost:4566` |
-| `AWS_DEFAULT_REGION` | `us-east-1` |
-| `AWS_ACCESS_KEY_ID` | `test` |
-| `AWS_SECRET_ACCESS_KEY` | `test` |
-| `OIL_RAW_BUCKET` | `oil-raw-data` |
-| `OIL_CURATED_BUCKET` | `oil-curated-data` |
-| `OIL_INGESTION_QUEUE` | `oil-ingestion-events` |
-| `ELASTICSEARCH_URL` | `http://localhost:9200` |
-| `OIL_EVENTS_INDEX` | `oil_events` |
-
-The OpenTofu configuration provisions the default names and endpoint. If you change those settings, update the infrastructure configuration to match.
-
-> The default infrastructure uses emulator credentials and disables Elasticsearch security. It is intended for trusted local development only, not public deployment.
-
 ## Dashboard
 
 The existing [Streamlit application](src/dashboard.py) provides three views:
@@ -260,6 +285,25 @@ The regime thresholds and STL decomposition use the full input history. They are
 
 </details>
 
+## Configuration
+
+The following environment variables override the Python pipeline defaults:
+
+| Variable | Default |
+| :--- | :--- |
+| `OIL_INGEST_PERIOD` | `max` |
+| `AWS_ENDPOINT_URL` | `http://localhost:4566` |
+| `AWS_DEFAULT_REGION` | `us-east-1` |
+| `AWS_ACCESS_KEY_ID` | `test` |
+| `AWS_SECRET_ACCESS_KEY` | `test` |
+| `OIL_RAW_BUCKET` | `oil-raw-data` |
+| `OIL_CURATED_BUCKET` | `oil-curated-data` |
+| `OIL_INGESTION_QUEUE` | `oil-ingestion-events` |
+| `ELASTICSEARCH_URL` | `http://localhost:9200` |
+| `OIL_EVENTS_INDEX` | `oil_events` |
+
+The OpenTofu configuration provisions the default names and endpoint. If you change those settings, update the infrastructure configuration to match.
+
 ## Testing
 
 ```bash
@@ -270,33 +314,10 @@ The repository contains eight test functions covering schema normalization, Parq
 
 The S3 integration check is skipped when Floci is unavailable; when enabled, the default buckets must already be provisioned.
 
-## Optional BI extension: Metabase
-
-**Status: proposed, not implemented.**
-
-Metabase can complement the existing Streamlit dashboard with SQL exploration, reusable questions, KPI dashboards, and business intelligence reporting.
-
-```mermaid
-flowchart LR
-    S3["Curated Parquet in Floci S3"] --> ETL["BI export job"]
-    ES["Elasticsearch events"] -.-> ETL
-    ETL --> PG["PostgreSQL: analytics database"]
-    PG --> MB["Metabase: read-only analytics"]
-```
-
-A recommended integration is to export curated data into PostgreSQL with an idempotent Python job and connect Metabase using a dedicated read-only account. PostgreSQL has an officially supported Metabase driver. Suggested analytics tables are `oil_quant_signals`, `oil_spread_signals`, and, optionally, `oil_events`.
-
-Alternatively, self-hosted Metabase can use a community DuckDB driver with a separate, persistent DuckDB snapshot. The current quant engine uses in-memory DuckDB connections, so there is no existing database file for Metabase to connect to. Driver compatibility and snapshot refresh behavior would need to be validated.
-
-Neither route is included in the current Docker Compose configuration. Keep the existing Parquet and Elasticsearch layers as the primary data sources.
-
-See [Metabase PostgreSQL documentation](https://www.metabase.com/docs/latest/databases/connections/postgresql) and [community drivers](https://www.metabase.com/docs/latest/developers-guide/community-drivers).
-
 ## Roadmap
 
 Potential next steps:
 
-- Optional PostgreSQL serving layer and Metabase dashboards
 - Scheduled ingestion and analytics refresh with reliable event acknowledgments
 - Data quality checks and pipeline observability
 - Point-in-time quantitative features and reproducible backtesting
