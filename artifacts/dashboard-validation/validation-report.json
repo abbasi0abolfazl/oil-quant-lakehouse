@@ -1,0 +1,205 @@
+{
+  "validated_at_utc": "2026-12-12T12:56:28.325847+00:00",
+  "workspace_commit": "1395e6fd1174a00c59ae3d0c7325cd2f4f9c928e",
+  "running_dashboard_checkout_commit": "0b2daf6a17dcce937348cb2cf166b687c8a86b88",
+  "running_dashboard_source_matches_workspace": true,
+  "services": {
+    "floci": {
+      "status": "UP",
+      "s3": "running"
+    },
+    "elasticsearch": {
+      "status": "yellow",
+      "unassigned_shards": 1,
+      "indexed_oil_events": 35
+    },
+    "streamlit": {
+      "health": "ok"
+    }
+  },
+  "datasets": {
+    "oil_spread_signals.parquet": {
+      "row_count": 4822,
+      "date_min": "2007-07-30",
+      "date_max": "2026-12-11",
+      "schema": {
+        "date": "Date",
+        "brent_close": "Float64",
+        "wti_close": "Float64",
+        "spread": "Float64",
+        "spread_ma": "Float64",
+        "spread_zscore": "Float64"
+      },
+      "null_counts": {
+        "date": 0,
+        "brent_close": 0,
+        "wti_close": 0,
+        "spread": 0,
+        "spread_ma": 0,
+        "spread_zscore": 1
+      },
+      "nan_counts": {
+        "brent_close": 0,
+        "wti_close": 0,
+        "spread": 0,
+        "spread_ma": 0,
+        "spread_zscore": 0
+      }
+    },
+    "oil_quant_signals.parquet": {
+      "row_count": 11428,
+      "date_min": "2000-08-23",
+      "date_max": "2026-12-11",
+      "schema": {
+        "date": "Date",
+        "symbol": "String",
+        "close": "Float64",
+        "log_return": "Float64",
+        "vol_20d": "Float64",
+        "trend": "Float64",
+        "seasonal": "Float64",
+        "resid": "Float64",
+        "regime": "String"
+      },
+      "null_counts": {
+        "date": 0,
+        "symbol": 0,
+        "close": 0,
+        "log_return": 4,
+        "vol_20d": 4,
+        "trend": 0,
+        "seasonal": 0,
+        "resid": 0,
+        "regime": 0
+      },
+      "nan_counts": {
+        "close": 0,
+        "log_return": 0,
+        "vol_20d": 0,
+        "trend": 0,
+        "seasonal": 0,
+        "resid": 0
+      }
+    }
+  },
+  "reconciliation": "Previously reported 4822 spread rows equals the actual current object count of 4822.",
+  "browser": {
+    "tabs": [
+      "Price & Regimes",
+      "Brent-WTI Spread",
+      "News & Regime Alerts"
+    ],
+    "plots": [
+      {
+        "traces": [
+          {
+            "name": "Close",
+            "dates": 4823,
+            "first_date": "2007-07-30T00:00:00.000",
+            "last_date": "2026-12-11T00:00:00.000",
+            "numeric_points": 4823,
+            "first_numeric": 75.73999786376953
+          },
+          {
+            "name": "low_vol_calm",
+            "dates": 1592,
+            "first_date": "2007-09-04T00:00:00.000",
+            "last_date": "2026-01-02T00:00:00.000",
+            "numeric_points": 1592,
+            "first_numeric": 73.91999816894531
+          },
+          {
+            "name": "normal",
+            "dates": 2024,
+            "first_date": "2007-08-02T00:00:00.000",
+            "last_date": "2026-12-11T00:00:00.000",
+            "numeric_points": 2024,
+            "first_numeric": 75.76000213623047
+          },
+          {
+            "name": "high_vol_shock",
+            "dates": 1205,
+            "first_date": "2007-08-01T00:00:00.000",
+            "last_date": "2026-12-03T00:00:00.000",
+            "numeric_points": 1205,
+            "first_numeric": 75.3499984741211
+          },
+          {
+            "name": "Vol 20d",
+            "dates": 4823,
+            "first_date": "2007-07-30T00:00:00.000",
+            "last_date": "2026-12-11T00:00:00.000",
+            "numeric_points": 4821,
+            "first_numeric": 0.44292509502023547
+          }
+        ],
+        "shapes": []
+      },
+      {
+        "traces": [
+          {
+            "name": "Spread",
+            "dates": 4822,
+            "first_date": "2007-07-30T00:00:00.000",
+            "last_date": "2026-12-11T00:00:00.000",
+            "numeric_points": 4822,
+            "first_numeric": -1.0900039672851562
+          },
+          {
+            "name": "20d MA",
+            "dates": 4822,
+            "first_date": "2007-07-30T00:00:00.000",
+            "last_date": "2026-12-11T00:00:00.000",
+            "numeric_points": 4822,
+            "first_numeric": -1.0900039672851562
+          },
+          {
+            "name": "Z-Score",
+            "dates": 4822,
+            "first_date": "2007-07-30T00:00:00.000",
+            "last_date": "2026-12-11T00:00:00.000",
+            "numeric_points": 4821,
+            "first_numeric": -0.7071067811865475
+          }
+        ],
+        "shapes": [
+          {
+            "y0": 2,
+            "y1": 2,
+            "yref": "y2"
+          },
+          {
+            "y0": -2,
+            "y1": -2,
+            "yref": "y2"
+          }
+        ]
+      }
+    ],
+    "news_table_visible": true,
+    "console_errors": [],
+    "page_errors": []
+  },
+  "test_results": {
+    "service_endpoints": "pass; Elasticsearch yellow",
+    "spread_dataset_count_range_schema": "pass",
+    "spread_all_values_non_null": "fail: one null spread_zscore",
+    "reported_4822_reconciled": "pass",
+    "three_tabs": "pass",
+    "brent_selected_and_price_chart_has_data": "pass",
+    "spread_chart_has_data_and_reference_lines": "pass",
+    "news_table_has_indexed_records": "pass: visible title matched an Elasticsearch search result",
+    "browser_errors": "pass"
+  },
+  "screenshots": [
+    "price-regimes.png",
+    "brent-wti-spread.png",
+    "news-regime-alerts.png"
+  ],
+  "limitations": [
+    "Running Streamlit serves a separate checkout at a different commit; src/dashboard.py has identical SHA-256 in both checkouts.",
+    "Elasticsearch is yellow with one unassigned shard; primary shard is active.",
+    "One spread Z-score is null; signals log_return and vol_20d each have four nulls.",
+    "Validation is observational and does not establish a validated trading strategy."
+  ]
+}

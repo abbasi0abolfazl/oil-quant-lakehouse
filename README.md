@@ -252,6 +252,28 @@ The existing [Streamlit application](src/dashboard.py) provides three views:
 | Brent–WTI Spread | Price differential, 20-session rolling mean, rolling Z-score, and reference levels at +2 and −2 |
 | News & Regime Alerts | Search across event titles and summaries, filter by event type and sentiment, and inspect recent records |
 
+### Dashboard preview
+
+Screenshots from the Playwright validation run on 2026-12-12 using the existing curated datasets.
+
+![Brent-WTI spread, rolling mean, and Z-score](artifacts/dashboard-validation/brent-wti-spread.png)
+
+<details>
+<summary>Price and volatility regimes</summary>
+
+![Brent historical prices and volatility regimes](artifacts/dashboard-validation/price-regimes.png)
+
+</details>
+
+<details>
+<summary>News and regime alerts</summary>
+
+![Indexed market events and news filters](artifacts/dashboard-validation/news-regime-alerts.png)
+
+</details>
+
+[Validation report](artifacts/dashboard-validation/validation-report.md) | [Machine-readable results](artifacts/dashboard-validation/validation-report.json)
+
 ## Quantitative methods
 
 The [quant engine](src/quant_engine.py) derives features from daily futures price history.
@@ -351,7 +373,7 @@ The subsequent project-author Playwright validation reported the following resul
 
 Runtime checkout: `0b2daf6a17dcce937348cb2cf166b687c8a86b88`. Playwright validation workspace: `1395e6fd1174a00c59ae3d0c7325cd2f4f9c928e`. The dashboard source matched between the two checkouts according to the validation report.
 
-These are results from a dated local validation run, not fixed dataset sizes, a production availability guarantee, or evidence of trading performance. Browser validation artifacts were reported by the project author but are not included in this repository at the time of documentation.
+These are results from a dated local validation run, not fixed dataset sizes, a production availability guarantee, or evidence of trading performance. The original [validation report](artifacts/dashboard-validation/validation-report.md), [JSON results](artifacts/dashboard-validation/validation-report.json), and screenshots are included. The report records one null spread Z-score, four null log returns, four null volatility values, and one failed all-values-non-null check; the browser checks passed. The complete news table row count was not independently extracted from the browser.
 
 ## Roadmap
 
