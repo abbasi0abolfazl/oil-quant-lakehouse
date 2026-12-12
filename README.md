@@ -252,6 +252,12 @@ The existing [Streamlit application](src/dashboard.py) provides three views:
 | Brent–WTI Spread | Price differential, 20-session rolling mean, rolling Z-score, and reference levels at +2 and −2 |
 | News & Regime Alerts | Search across event titles and summaries, filter by event type and sentiment, and inspect recent records |
 
+### Dashboard preview
+
+![Oil Market Overview dashboard](docs/images/metabase-dashboard.png)
+
+*Metabase visualization of the validated local PostgreSQL snapshot, with market data through December 11, 2026. This is a separately configured local BI dashboard, not a component of the default installation.*
+
 ## Quantitative methods
 
 The [quant engine](src/quant_engine.py) derives features from daily futures price history.
