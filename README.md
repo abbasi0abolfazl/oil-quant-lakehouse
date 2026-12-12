@@ -13,7 +13,7 @@ Market data ingestion, event-driven processing, quantitative signals, full-text 
 ![Elasticsearch](https://img.shields.io/badge/Elasticsearch-8.17.4-243B53?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-0F766E?style=flat-square)
 
-[Getting Started](#getting-started) · [Architecture](#architecture) · [Dashboard](#dashboard) · [Quantitative Methods](#quantitative-methods)
+[Getting Started](#getting-started) · [Dashboard](#dashboard) · [Quantitative Methods](#quantitative-methods)
 
 </div>
 
@@ -30,84 +30,70 @@ Oil Quant Lakehouse brings together data engineering, local cloud infrastructure
 
 The infrastructure runs locally using an AWS emulator. Internet access is needed for fetching market data and RSS feeds, and for downloading dependencies and container images.
 
-## Getting started
+## Getting Started
 
-Run the complete pipeline locally, from market data ingestion to the interactive dashboard. The commands below use a Linux or macOS shell (or WSL with Docker access).
+### Prerequisites
 
-### 1. Install prerequisites
+- [Git](https://git-scm.com/downloads)
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2
+- [OpenTofu](https://opentofu.org/docs/intro/install/) 1.5+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- [Floci CLI](https://github.com/floci-io/floci-cli#installation)
+- Python 3.14 (installed through uv)
 
-| Requirement | Installation |
-| :--- | :--- |
-| Git | [Install Git](https://git-scm.com/downloads) |
-| Docker Engine / Desktop and Compose v2 | [Install Docker](https://docs.docker.com/get-docker/) |
-| OpenTofu 1.5+ | [Install OpenTofu](https://opentofu.org/docs/intro/install/) |
-| uv | [Install uv](https://docs.astral.sh/uv/getting-started/installation/) |
-| Python 3.14+ | Managed by uv; no separate system Python installation required |
-| Floci CLI | [Install Floci CLI](https://github.com/floci-io/floci-cli#installation) |
+Use a Linux/macOS shell or WSL with Docker access. Internet access is required for dependencies, container images, and market data. Ensure ports `4566`, `9200`, and `8501` are available. No AWS account is required.
 
-Install Git, Docker and OpenTofu for your operating system using the links above. Start Docker and make sure your user can access it. For uv and Floci, the official Linux/macOS installers are:
+### Installation
 
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-curl -fsSL https://floci.io/install.sh | sh
-```
-
-Review remote installer scripts before running them, or use the package-manager alternatives in the installation guides. Open a new terminal if required, then check the tools and install the project's Python version:
-
-```bash
-git --version
-docker info
-docker compose version
-tofu version
-uv --version
-floci doctor
-uv python install 3.14
-```
-
-Internet access is required to download packages and container images and retrieve market data and news. Ports 4566, 9200 and 8501 should be available. No real AWS account or AWS CLI is required.
-
-### 2. Clone and install
+Clone the repository and install the locked Python dependencies:
 
 ```bash
 git clone https://github.com/abbasi0abolfazl/oil-quant-lakehouse.git
 cd oil-quant-lakehouse
+
+uv python install 3.14
 uv sync --locked --python 3.14
 ```
 
-### 3. Start local infrastructure
+Start the local infrastructure:
 
 ```bash
 floci start
 docker compose up -d
 ```
 
-Wait until both services are ready. Docker Compose runs Elasticsearch; Floci is started separately. Use the emulator settings in a dedicated terminal so your local pipeline does not use an existing AWS configuration:
+Wait for Floci and Elasticsearch to become ready:
+
+```bash
+floci status
+curl -fsS http://localhost:9200/_cluster/health
+```
+
+Configure the local AWS emulator and provision its S3 buckets and SQS queue:
 
 ```bash
 export AWS_ENDPOINT_URL=http://localhost:4566
 export AWS_DEFAULT_REGION=us-east-1
 export AWS_ACCESS_KEY_ID=test
 export AWS_SECRET_ACCESS_KEY=test
-```
 
-Provision the local S3 buckets and SQS queue:
-
-```bash
 tofu -chdir=infra init
 tofu -chdir=infra apply
 ```
 
-Review the plan and enter `yes` to approve it.
+Review the OpenTofu plan and enter `yes` to approve it. The default services are intended for trusted local development only; Elasticsearch security is disabled. Do not expose the emulator or Elasticsearch to untrusted networks.
 
-### 4. Run the data pipeline
+### Usage
+
+Run the ingestion and quantitative processing pipeline:
 
 ```bash
-uv run python -m src.ingest_prices
-uv run python -m src.ingest_news
-uv run python -m src.quant_engine
+uv run --locked python -m src.ingest_prices
+uv run --locked python -m src.ingest_news
+uv run --locked python -m src.quant_engine
 ```
 
-### 5. Open the dashboard
+Launch the built-in dashboard:
 
 ```bash
 uv run --locked python -m streamlit run src/dashboard.py \
@@ -116,39 +102,29 @@ uv run --locked python -m streamlit run src/dashboard.py \
   --browser.gatherUsageStats false
 ```
 
-Headless mode avoids the first-run interactive email prompt and binds the dashboard to the local machine only.
+Open [http://localhost:8501](http://localhost:8501). Headless mode avoids the first-run email prompt. If the curated datasets and Elasticsearch index already exist, skip ingestion and launch the dashboard directly with the local services running.
 
-Open [http://localhost:8501](http://localhost:8501) in your browser.
+### Verification
 
-### Verify the dashboard using existing data
-
-If the curated Parquet objects and Elasticsearch index already exist, keep the local services running and launch only the dashboard; rerunning ingestion is unnecessary.
+In a second terminal, from the repository root:
 
 ```bash
 curl -fsS http://127.0.0.1:8501/_stcore/health
 uv run --locked pytest -v
 ```
 
-The health endpoint should return `ok`. In the dashboard, open **Brent-WTI Spread** and verify that the spread, rolling mean, 20-session Z-score, and reference levels at +2 and -2 are visible with historical data. An HTTP health check alone does not verify chart contents.
+Check that the health endpoint returns `ok` and that all three dashboard views contain data. See [Testing](#testing) for details and recorded validation results.
 
-See [Validated local run](#validated-local-run) for the recorded end-to-end validation results.
+### Shutdown
 
-| Service | Local endpoint |
-| :--- | :--- |
-| Streamlit | http://localhost:8501 |
-| Elasticsearch | http://localhost:9200 |
-| Floci | http://localhost:4566 |
-
-### Stop local services
-
-Stop Streamlit with `Ctrl+C`, then run:
+Stop the dashboard with `Ctrl+C`, then run:
 
 ```bash
 docker compose down
 floci stop
 ```
 
-These commands stop the services without explicitly deleting the Elasticsearch volume. The setup is for trusted local development only. Elasticsearch security is disabled and the Compose port is published to the host; do not expose it to untrusted networks.
+The Elasticsearch volume is retained by default. See [Configuration](#configuration) for environment variables and service endpoints.
 
 ## Core capabilities
 
@@ -163,49 +139,7 @@ These commands stop the services without explicitly deleting the Elasticsearch v
 | Interactive visualization | Streamlit and Plotly dashboards for price, volatility, spread, and market events |
 | Infrastructure as code | OpenTofu provisioning and Docker Compose for Elasticsearch |
 
-## Architecture
-
-```mermaid
-flowchart TD
-    subgraph Sources["External data sources"]
-        P["Yahoo Finance: WTI / Brent"]
-        N["OilPrice RSS"]
-    end
-
-    subgraph Ingestion["Ingestion"]
-        IP["Price ingestion: Python + Polars"]
-        IN["News ingestion: feedparser + sentiment"]
-    end
-
-    subgraph Storage["Local AWS infrastructure: Floci + OpenTofu"]
-        RAW["S3: oil-raw-data"]
-        Q["SQS: oil-ingestion-events"]
-        CUR["S3: oil-curated-data"]
-    end
-
-    subgraph Processing["Quantitative processing"]
-        QE["DuckDB SQL + STL + regime detection"]
-    end
-
-    subgraph Serving["Search and visualization"]
-        ES["Elasticsearch: oil_events"]
-        UI["Streamlit + Plotly"]
-    end
-
-    P --> IP
-    N --> IN
-    IP -->|Raw Parquet| RAW
-    IP -->|Ingestion event| Q
-    RAW --> QE
-    Q --> QE
-    QE -->|Curated signals and spread| CUR
-    QE -->|Regime-change alerts| ES
-    IN -->|News and sentiment| ES
-    CUR --> UI
-    ES --> UI
-```
-
-The Python quant engine consumes an ingestion event when available, reads the raw Parquet dataset, computes market features, writes curated datasets back to S3, and indexes recent regime transitions. The dashboard reads both curated files and Elasticsearch events. Processing is invoked explicitly; a continuous worker or scheduler is not included.
+The pipeline is invoked explicitly; a continuous worker or scheduler is not included.
 
 ## Technology stack
 
