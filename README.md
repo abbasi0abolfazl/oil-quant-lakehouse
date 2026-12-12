@@ -30,11 +30,16 @@ Oil Quant Lakehouse brings together data engineering, local cloud infrastructure
 
 The infrastructure runs locally using an AWS emulator. Internet access is needed for fetching market data and RSS feeds, and for downloading dependencies and container images.
 
+### Dashboard preview
+
+![Oil Market Overview dashboard](docs/images/metabase-dashboard.png)
+
+*Metabase visualization of the validated local PostgreSQL snapshot, with market data through December 11, 2026. This is a separately configured local BI dashboard, not a component of the default installation.*
+
 ## Getting Started
 
 ### Prerequisites
 
-- [Git](https://git-scm.com/downloads)
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2
 - [OpenTofu](https://opentofu.org/docs/intro/install/) 1.5+
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -185,12 +190,6 @@ The existing [Streamlit application](src/dashboard.py) provides three views:
 | Price & Regimes | Symbol selection, historical closing prices, volatility regime markers, and 20-session annualized volatility |
 | Brent–WTI Spread | Price differential, 20-session rolling mean, rolling Z-score, and reference levels at +2 and −2 |
 | News & Regime Alerts | Search across event titles and summaries, filter by event type and sentiment, and inspect recent records |
-
-### Dashboard preview
-
-![Oil Market Overview dashboard](docs/images/metabase-dashboard.png)
-
-*Metabase visualization of the validated local PostgreSQL snapshot, with market data through December 11, 2026. This is a separately configured local BI dashboard, not a component of the default installation.*
 
 ## Quantitative methods
 
