@@ -252,28 +252,6 @@ The existing [Streamlit application](src/dashboard.py) provides three views:
 | Brent–WTI Spread | Price differential, 20-session rolling mean, rolling Z-score, and reference levels at +2 and −2 |
 | News & Regime Alerts | Search across event titles and summaries, filter by event type and sentiment, and inspect recent records |
 
-### Dashboard preview
-
-Screenshots from the Playwright validation run on 2026-12-12 using the existing curated datasets.
-
-![Brent-WTI spread, rolling mean, and Z-score](artifacts/dashboard-validation/brent-wti-spread.png)
-
-<details>
-<summary>Price and volatility regimes</summary>
-
-![Brent historical prices and volatility regimes](artifacts/dashboard-validation/price-regimes.png)
-
-</details>
-
-<details>
-<summary>News and regime alerts</summary>
-
-![Indexed market events and news filters](artifacts/dashboard-validation/news-regime-alerts.png)
-
-</details>
-
-[Validation report](artifacts/dashboard-validation/validation-report.md) | [Machine-readable results](artifacts/dashboard-validation/validation-report.json)
-
 ## Quantitative methods
 
 The [quant engine](src/quant_engine.py) derives features from daily futures price history.
