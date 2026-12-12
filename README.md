@@ -110,10 +110,28 @@ uv run python -m src.quant_engine
 ### 5. Open the dashboard
 
 ```bash
-uv run python -m streamlit run src/dashboard.py
+uv run --locked python -m streamlit run src/dashboard.py \
+  --server.headless true \
+  --server.address 127.0.0.1 \
+  --browser.gatherUsageStats false
 ```
 
+Headless mode avoids the first-run interactive email prompt and binds the dashboard to the local machine only.
+
 Open [http://localhost:8501](http://localhost:8501) in your browser.
+
+### Verify the dashboard using existing data
+
+If the curated Parquet objects and Elasticsearch index already exist, keep the local services running and launch only the dashboard; rerunning ingestion is unnecessary.
+
+```bash
+curl -fsS http://127.0.0.1:8501/_stcore/health
+uv run --locked pytest -v
+```
+
+The health endpoint should return `ok`. In the dashboard, open **Brent-WTI Spread** and verify that the spread, rolling mean, 20-session Z-score, and reference levels at +2 and -2 are visible with historical data. An HTTP health check alone does not verify chart contents.
+
+The local Debian 13 validation on 2026-12-12 at commit `0b2daf6` processed 11,428 raw price rows, indexed 15 news records and 20 regime events, and passed all eight repository tests. Streamlit AppTest rendered all three tabs, two Plotly charts, and an events table without exceptions. Browser screenshots supplied by the project author show populated charts; automated Playwright validation is a separate check. These are historical validation results, not fixed dataset sizes or trading-performance claims.
 
 | Service | Local endpoint |
 | :--- | :--- |
