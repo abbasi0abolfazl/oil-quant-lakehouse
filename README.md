@@ -131,7 +131,7 @@ uv run --locked pytest -v
 
 The health endpoint should return `ok`. In the dashboard, open **Brent-WTI Spread** and verify that the spread, rolling mean, 20-session Z-score, and reference levels at +2 and -2 are visible with historical data. An HTTP health check alone does not verify chart contents.
 
-The local Debian 13 validation on 2026-12-12 at commit `0b2daf6` processed 11,428 raw price rows, indexed 15 news records and 20 regime events, and passed all eight repository tests. Streamlit AppTest rendered all three tabs, two Plotly charts, and an events table without exceptions. Browser screenshots supplied by the project author show populated charts; automated Playwright validation is a separate check. These are historical validation results, not fixed dataset sizes or trading-performance claims.
+See [Validated local run](#validated-local-run) for the recorded end-to-end validation results.
 
 | Service | Local endpoint |
 | :--- | :--- |
@@ -331,6 +331,27 @@ uv run pytest -v
 The repository contains eight test functions covering schema normalization, Parquet serialization, non-positive price handling, STL and regime classification, deterministic event IDs, spread calculation, sentiment scoring, and local S3 integration.
 
 The S3 integration check is skipped when Floci is unavailable; when enabled, the default buckets must already be provisioned.
+
+### Validated local run
+
+On 2026-12-12, the complete local pipeline was executed on Debian 13 with Python 3.14.10, OpenTofu 1.13.11, Floci Server 2.6.0, Elasticsearch 8.17.4, and Streamlit 1.68.0. All three infrastructure resources were created and all eight repository tests passed. Streamlit AppTest rendered three tabs, two Plotly charts, and an events table without exceptions.
+
+The subsequent project-author Playwright validation reported the following results using existing curated Parquet data, without repeating ingestion:
+
+| Check | Observed result |
+| :--- | :--- |
+| Quant signals Parquet | 11,428 rows; 2000-08-23 to 2026-12-11 |
+| Spread Parquet | 4,822 rows; 2007-07-30 to 2026-12-11 |
+| Spread and rolling mean | 4,822 plotted points each; no nulls |
+| Spread Z-score | 4,821 plotted points; one null in Parquet; reference lines at +2 and -2 |
+| Dashboard | All three tabs rendered; Brent price chart populated; news table populated |
+| Browser errors | No console errors or uncaught page errors observed |
+| Elasticsearch | 35 indexed events; yellow cluster health with one unassigned shard |
+| Floci and Streamlit | Responded successfully |
+
+Runtime checkout: `0b2daf6a17dcce937348cb2cf166b687c8a86b88`. Playwright validation workspace: `1395e6fd1174a00c59ae3d0c7325cd2f4f9c928e`. The dashboard source matched between the two checkouts according to the validation report.
+
+These are results from a dated local validation run, not fixed dataset sizes, a production availability guarantee, or evidence of trading performance. Browser validation artifacts were reported by the project author but are not included in this repository at the time of documentation.
 
 ## Roadmap
 
